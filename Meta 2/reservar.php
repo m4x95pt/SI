@@ -1,160 +1,114 @@
 <?php
-require_once 'bootstrap.php';
+session_start();
+include 'ligacao.php';
+require_once 'funcoes.php';
 
-// 1. Garantir que o utilizador está autenticado e é cliente
-if (!isset($_SESSION['user_id']) || $_SESSION['user_tipo'] !== 'cliente') {
-    header('Location: login.php');
-    exit;
+// Só clientes com sessão iniciada podem reservar
+if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'cliente')
+{
+    die('Tem de iniciar sessão como cliente. <a href="login.php">Login</a>');
 }
 
-// 2. Obter o ID do concerto a partir do URL (ex: reservar.php?id=1)
-$id_concerto = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-
-if ($id_concerto <= 0) {
-    require_once 'header.php';
-    echo "<div class='container'><p style='color: #b91c1c; padding: 1rem; background: #fee2e2; border-radius: 4px;'>Concerto inválido.</p></div>";
-    require_once 'footer.php';
-    exit;
+if (!isset($_GET['id']) || !is_numeric($_GET['id']))
+{
+    die('Concerto inválido. <a href="index.php">Voltar</a>');
 }
+$id_concerto = $_GET['id'];
 
-// 3. Obter dados do concerto e da sala (usando as colunas reais da BD: nome, preco_normal, preco_estudante)
-$query_concerto = "
-    SELECT c.*, s.nome AS nome_sala, s.lotacao_maxima
-    FROM concerto c
-    JOIN sala s ON c.id_sala = s.id_sala
-    WHERE c.id_concerto = $1
-";
-$res_concerto = pg_query_params($conn, $query_concerto, array($id_concerto));
-
-if (!$res_concerto || pg_num_rows($res_concerto) === 0) {
-    require_once 'header.php';
-    echo "<div class='container'><p style='color: #b91c1c; padding: 1rem; background: #fee2e2; border-radius: 4px;'>Concerto não encontrado.</p></div>";
-    require_once 'footer.php';
-    exit;
+$sql = "select c.nome, c.data_hora, c.preco_normal, c.preco_estudante, s.nome as sala, s.lotacao_maxima
+        from concerto c
+        join sala s on s.id_sala = c.id_sala
+        where c.id_concerto = $1 and c.estado = 'disponivel' and c.data_hora > now()";
+$res = pg_query_params($conn, $sql, [$id_concerto]) or die("Erro na consulta");
+if (pg_affected_rows($res) == 0)
+{
+    die('Concerto não encontrado ou já não está disponível. <a href="index.php">Voltar</a>');
 }
-$concerto = pg_fetch_assoc($res_concerto);
+$concerto = pg_fetch_assoc($res);
 
-// 4. Calcular lugares ocupados (apenas reservas 'ativa')
-$query_ocupacao = "
-    SELECT COALESCE(SUM(num_bilhetes_normais + num_bilhetes_estudante), 0) AS total_ocupado
-    FROM reserva
-    WHERE id_concerto = $1 AND estado = 'ativa'
-";
-$res_ocupacao = pg_query_params($conn, $query_ocupacao, array($id_concerto));
-$row_ocupacao = pg_fetch_assoc($res_ocupacao);
-$ocupados = (int)$row_ocupacao['total_ocupado'];
+$livres = $concerto['lotacao_maxima'] - lugares_ocupados($conn, $id_concerto);
 
-$lotacao_maxima = (int)$concerto['lotacao_maxima'];
-$vagas_disponiveis = max(0, $lotacao_maxima - $ocupados);
+$erro = "";
+$sucesso = "";
 
-$erro = '';
+if (isset($_POST['normais']) && isset($_POST['estudante']))
+{
+    $normais = $_POST['normais'];
+    $estudante = $_POST['estudante'];
 
-// 5. Processar submissão da reserva
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $num_normais = isset($_POST['normais']) ? max(0, (int)$_POST['normais']) : 0;
-    $num_estudante = isset($_POST['estudante']) ? max(0, (int)$_POST['estudante']) : 0;
-    $total_bilhetes = $num_normais + $num_estudante;
+    if (!is_numeric($normais) || !is_numeric($estudante) || $normais < 0 || $estudante < 0)
+    {
+        $erro = "Quantidades inválidas.";
+    }
+    elseif ($normais + $estudante == 0)
+    {
+        $erro = "Tem de escolher pelo menos 1 bilhete.";
+    }
+    elseif ($normais + $estudante > $livres)
+    {
+        $erro = "Não há lugares suficientes. Apenas restam " . $livres . " lugares.";
+    }
+    else
+    {
+        // O valor total é calculado pelo sistema e guardado com a reserva
+        $total = $normais * $concerto['preco_normal'] + $estudante * $concerto['preco_estudante'];
 
-    if ($total_bilhetes <= 0) {
-        $erro = 'Tens de selecionar pelo menos 1 bilhete.';
-    } elseif ($total_bilhetes > $vagas_disponiveis) {
-        $erro = "Lotação insuficiente. Apenas restam {$vagas_disponiveis} lugares disponíveis.";
-    } else {
-        // Cálculo automático do valor total com base nas colunas preco_normal e preco_estudante
-        $preco_normal = (float)$concerto['preco_normal'];
-        $preco_estudante = (float)$concerto['preco_estudante'];
-        $valor_total = ($num_normais * $preco_normal) + ($num_estudante * $preco_estudante);
+        $sql = "insert into reserva (num_bilhetes_normais, num_bilhetes_estudante, valor_total, data_hora_reserva, estado, id_cliente, id_concerto)
+                values ($1, $2, $3, now(), 'ativa', $4, $5)";
+        pg_query_params($conn, $sql, [$normais, $estudante, $total, $_SESSION['user_id'], $id_concerto]) or die("Erro ao guardar a reserva");
 
-        // Inserir na BD usando data_hora_reserva (nome real da coluna)
-        $query_insert = "
-            INSERT INTO reserva (id_cliente, id_concerto, data_hora_reserva, num_bilhetes_normais, num_bilhetes_estudante, valor_total, estado)
-            VALUES ($1, $2, NOW(), $3, $4, $5, 'ativa')
-        ";
-        $params_insert = array(
-            $_SESSION['user_id'],
-            $id_concerto,
-            $num_normais,
-            $num_estudante,
-            $valor_total
-        );
-        $res_insert = pg_query_params($conn, $query_insert, $params_insert);
-
-        if ($res_insert) {
-            header('Location: reservas.php?sucesso=1');
-            exit;
-        } else {
-            $erro = 'Erro ao registar a reserva na base de dados. Tenta novamente.';
-        }
+        $sucesso = "Reserva efetuada! Total: " . number_format($total, 2) . " €";
+        $livres = $livres - $normais - $estudante;
     }
 }
+
+include 'header.php';
 ?>
-<?php require_once 'header.php'; ?>
 
-<div style="max-width: 580px; margin: 2rem auto; background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-    <h2 style="margin-bottom: 0.5rem;">Reservar Bilhetes</h2>
-    <h3 style="color: #2563eb; margin-bottom: 1rem;"><?= htmlspecialchars($concerto['nome']) ?></h3>
+<main>
+    <h2>Efetuar Reserva</h2>
 
-    <div style="background: #f8fafc; padding: 1rem; border-radius: 6px; margin-bottom: 1.5rem; line-height: 1.6;">
-        <p><strong>Sala:</strong> <?= htmlspecialchars($concerto['nome_sala']) ?></p>
-        <p><strong>Data e Hora:</strong> <?= date('d/m/Y H:i', strtotime($concerto['data_hora'])) ?></p>
-        <p>
-            <strong>Disponibilidade:</strong>
-            <span style="font-weight: bold; color: <?= $vagas_disponiveis > 0 ? '#16a34a' : '#dc2626' ?>;">
-                <?= $vagas_disponiveis ?> lugares livres (Lotação: <?= $lotacao_maxima ?>)
-            </span>
-        </p>
+    <div class="card">
+        <h3><?php print htmlspecialchars($concerto['nome']); ?></h3>
+        <p><strong>Sala:</strong> <?php print htmlspecialchars($concerto['sala']); ?></p>
+        <p><strong>Data &amp; Hora:</strong> <?php print $concerto['data_hora']; ?></p>
+        <p><strong>Preço Normal:</strong> <?php print number_format($concerto['preco_normal'], 2); ?> €</p>
+        <p><strong>Preço Estudante:</strong> <?php print number_format($concerto['preco_estudante'], 2); ?> €</p>
+        <p><strong>Lugares disponíveis:</strong> <?php print $livres; ?></p>
     </div>
 
-    <?php if ($erro): ?>
-        <div style="background: #fee2e2; color: #b91c1c; padding: 0.75rem; border-radius: 4px; margin-bottom: 1.2rem;">
-            <?= htmlspecialchars($erro) ?>
+    <?php
+    if ($erro != "")
+    {
+        print '<div class="alert alert-error">' . htmlspecialchars($erro) . '</div>';
+    }
+
+    if ($sucesso != "")
+    {
+        print '<div class="alert alert-success">' . htmlspecialchars($sucesso) . ' <a href="reservas.php">Ver as minhas reservas</a></div>';
+    }
+    elseif ($livres <= 0)
+    {
+        print '<div class="alert alert-error">Concerto esgotado.</div>';
+    }
+    else
+    {
+    ?>
+    <form class="card" method="post" action="reservar.php?id=<?php print $id_concerto; ?>">
+        <div class="form-group">
+            <label for="normais">Bilhetes Normais</label>
+            <input type="number" id="normais" name="normais" min="0" value="0">
         </div>
-    <?php endif; ?>
-
-    <?php if ($vagas_disponiveis <= 0): ?>
-        <div style="background: #fee2e2; color: #b91c1c; padding: 1rem; border-radius: 4px; text-align: center; font-weight: bold;">
-            Concerto Esgotado! Não existem lugares disponíveis de momento.
+        <div class="form-group">
+            <label for="estudante">Bilhetes Estudante</label>
+            <input type="number" id="estudante" name="estudante" min="0" value="0">
         </div>
-    <?php else: ?>
-        <form method="POST" action="reservar.php?id=<?= $id_concerto ?>" id="formReserva">
-            <div style="margin-bottom: 1.2rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.8rem;">
-                <div>
-                    <label style="font-weight: 600; display: block;">Bilhete Normal</label>
-                    <small style="color: #64748b;"><?= number_format($concerto['preco_normal'], 2, ',', '.') ?> € / cada</small>
-                </div>
-                <input type="number" id="normais" name="normais" min="0" max="<?= $vagas_disponiveis ?>" value="0" style="width: 80px; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; text-align: center;" oninput="atualizarTotal()">
-            </div>
+        <button type="submit" class="btn btn-success">Confirmar Reserva</button>
+        <a class="btn btn-secondary" href="index.php">Cancelar</a>
+    </form>
+    <?php
+    }
+    ?>
+</main>
 
-            <div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.8rem;">
-                <div>
-                    <label style="font-weight: 600; display: block;">Bilhete Estudante</label>
-                    <small style="color: #64748b;"><?= number_format($concerto['preco_estudante'], 2, ',', '.') ?> € / cada</small>
-                </div>
-                <input type="number" id="estudante" name="estudante" min="0" max="<?= $vagas_disponiveis ?>" value="0" style="width: 80px; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; text-align: center;" oninput="atualizarTotal()">
-            </div>
-
-            <div style="background: #eff6ff; padding: 1rem; border-radius: 6px; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-weight: 600; color: #1e3a8a;">Total a Pagar:</span>
-                <span id="valorTotal" style="font-size: 1.3rem; font-weight: bold; color: #2563eb;">0,00 €</span>
-            </div>
-
-            <button type="submit" class="btn" style="width: 100%; background: #2563eb; color: white; padding: 0.85rem; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; font-weight: 600;">
-                Confirmar Reserva
-            </button>
-        </form>
-
-        <script>
-        const precoNormal = <?= (float)$concerto['preco_normal'] ?>;
-        const precoEstudante = <?= (float)$concerto['preco_estudante'] ?>;
-
-        function atualizarTotal() {
-            const nNormais = parseInt(document.getElementById('normais').value) || 0;
-            const nEstudante = parseInt(document.getElementById('estudante').value) || 0;
-            const total = (nNormais * precoNormal) + (nEstudante * precoEstudante);
-            document.getElementById('valorTotal').innerText = total.toFixed(2).replace('.', ',') + ' €';
-        }
-        </script>
-    <?php endif; ?>
-</div>
-
-<?php require_once 'footer.php'; ?>
+<?php include 'footer.php'; pg_close($conn); ?>
