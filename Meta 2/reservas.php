@@ -1,10 +1,12 @@
 <?php
 session_start();
 include 'ligacao.php';
+require_once 'funcoes.php';
 
 if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'cliente')
 {
-    die('Tem de iniciar sessão como cliente. <a href="login.php">Login</a>');
+    pagina_mensagem('info', 'Inicie sessão', 'Tem de iniciar sessão como cliente para ver esta página.',
+        [['login.php', 'Login', ''], ['registo.php', 'Criar conta', 'btn-secondary']]);
 }
 
 $id_cliente = $_SESSION['user_id'];

@@ -6,12 +6,14 @@ require_once 'funcoes.php';
 // Só clientes com sessão iniciada podem reservar
 if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'cliente')
 {
-    die('Tem de iniciar sessão como cliente. <a href="login.php">Login</a>');
+    pagina_mensagem('info', 'Inicie sessão', 'Tem de iniciar sessão como cliente para ver esta página.',
+        [['login.php', 'Login', ''], ['registo.php', 'Criar conta', 'btn-secondary']]);
 }
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id']))
 {
-    die('Concerto inválido. <a href="index.php">Voltar</a>');
+    pagina_mensagem('erro', 'Concerto inválido', 'O concerto que procura não existe.',
+        [['index.php', 'Ver concertos', '']]);
 }
 $id_concerto = $_GET['id'];
 
@@ -22,14 +24,14 @@ $sql = "select c.nome, c.data_hora, c.preco_normal, c.preco_estudante, s.nome as
 $res = pg_query_params($conn, $sql, [$id_concerto]) or die("Erro na consulta");
 if (pg_affected_rows($res) == 0)
 {
-    die('Concerto não encontrado ou já não está disponível. <a href="index.php">Voltar</a>');
+    pagina_mensagem('erro', 'Concerto indisponível', 'Este concerto não foi encontrado ou já não está disponível.',
+        [['index.php', 'Ver concertos', '']]);
 }
 $concerto = pg_fetch_assoc($res);
 
 $livres = $concerto['lotacao_maxima'] - lugares_ocupados($conn, $id_concerto);
 
 $erro = "";
-$sucesso = "";
 
 if (isset($_POST['normais']) && isset($_POST['estudante']))
 {
@@ -57,8 +59,8 @@ if (isset($_POST['normais']) && isset($_POST['estudante']))
                 values ($1, $2, $3, now(), 'ativa', $4, $5)";
         pg_query_params($conn, $sql, [$normais, $estudante, $total, $_SESSION['user_id'], $id_concerto]) or die("Erro ao guardar a reserva");
 
-        $sucesso = "Reserva efetuada! Total: " . number_format($total, 2) . " €";
-        $livres = $livres - $normais - $estudante;
+        pagina_mensagem('sucesso', 'Reserva efetuada', 'Total a pagar: ' . number_format($total, 2) . ' €. Obrigado!',
+            [['reservas.php', 'Ver as minhas reservas', ''], ['index.php', 'Ver mais concertos', 'btn-secondary']]);
     }
 }
 
@@ -83,11 +85,7 @@ include 'header.php';
         print '<div class="alert alert-error">' . htmlspecialchars($erro) . '</div>';
     }
 
-    if ($sucesso != "")
-    {
-        print '<div class="alert alert-success">' . htmlspecialchars($sucesso) . ' <a href="reservas.php">Ver as minhas reservas</a></div>';
-    }
-    elseif ($livres <= 0)
+    if ($livres <= 0)
     {
         print '<div class="alert alert-error">Concerto esgotado.</div>';
     }
