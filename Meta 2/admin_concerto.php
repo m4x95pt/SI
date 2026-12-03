@@ -1,149 +1,156 @@
 <?php
-require_once 'bootstrap.php';
+session_start();
+include 'ligacao.php';
 
-// Proteção de Acesso: Apenas Administradores
-if (!isset($_SESSION['user_id']) || $_SESSION['user_tipo'] !== 'admin') {
-    header('Location: admin_login.php');
-    exit;
+if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'admin')
+{
+    die('Acesso reservado a administradores. <a href="admin_login.php">Login</a>');
 }
 
-$id_admin = (int)$_SESSION['user_id'];
-$id_concerto = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-$modo_edicao = $id_concerto > 0;
+$id_admin = $_SESSION['user_id'];
 
-$erro = '';
+// Com ?id=... editamos um concerto existente; sem id adicionamos um novo
+$id_concerto = "";
+if (isset($_GET['id']) && is_numeric($_GET['id']))
+{
+    $id_concerto = $_GET['id'];
+}
 
-// Buscar salas disponíveis na BD para preencher o select dropdown
-$res_salas = pg_query($conn, "SELECT id_sala, nome, lotacao_maxima FROM sala ORDER BY nome ASC");
-$salas = ($res_salas && pg_num_rows($res_salas) > 0) ? pg_fetch_all($res_salas) : [];
+$erro = "";
+$nome = "";
+$estilo = "";
+$data_hora = "";
+$id_sala = "";
+$preco_normal = "";
+$preco_estudante = "";
 
-// Valores por omissão do formulário
-$nome = '';
-$estilo = '';
-$data_hora = '';
-$id_sala = '';
-$preco_normal = '';
-$preco_estudante = '';
+// Salas existentes (inseridas manualmente na base de dados)
+$res_salas = pg_query($conn, "select id_sala, nome from sala order by nome") or die("Erro na consulta");
+$salas = pg_fetch_all($res_salas);
 
-// Se estiver em modo de edição, carregar os dados atuais do concerto
-if ($modo_edicao) {
-    $res_c = pg_query_params(
-        $conn,
-        "SELECT * FROM concerto WHERE id_concerto = $1 AND id_admin = $2",
-        [$id_concerto, $id_admin]
-    );
-    if ($res_c && pg_num_rows($res_c) === 1) {
-        $concerto = pg_fetch_assoc($res_c);
-        $nome = $concerto['nome'];
-        $estilo = $concerto['estilo_musical'];
-        $data_hora = date('Y-m-d\TH:i', strtotime($concerto['data_hora']));
-        $id_sala = $concerto['id_sala'];
-        $preco_normal = $concerto['preco_normal'];
-        $preco_estudante = $concerto['preco_estudante'];
-    } else {
-        require_once 'header.php';
-        echo "<main><div class='alert alert-error' role='alert'>Concerto não encontrado.</div></main>";
-        require_once 'footer.php';
-        exit;
+if ($id_concerto != "" && !isset($_POST['nome']))
+{
+    $res = pg_query_params($conn, "select * from concerto where id_concerto = $1 and id_admin = $2",
+        [$id_concerto, $id_admin]) or die("Erro na consulta");
+    if (pg_affected_rows($res) == 0)
+    {
+        die('Concerto não encontrado. <a href="admin.php">Voltar</a>');
+    }
+    $c = pg_fetch_assoc($res);
+    $nome = $c['nome'];
+    $estilo = $c['estilo_musical'];
+    $data_hora = $c['data_hora'];
+    $id_sala = $c['id_sala'];
+    $preco_normal = $c['preco_normal'];
+    $preco_estudante = $c['preco_estudante'];
+}
+
+if (isset($_POST['nome']))
+{
+    $nome = trim($_POST['nome']);
+    $estilo = trim($_POST['estilo_musical']);
+    $data_hora = trim($_POST['data_hora']);
+    $id_sala = $_POST['id_sala'];
+    $preco_normal = $_POST['preco_normal'];
+    $preco_estudante = $_POST['preco_estudante'];
+
+    if ($nome == "" || $estilo == "" || $data_hora == "" || $id_sala == "")
+    {
+        $erro = "Preencha todos os campos.";
+    }
+    elseif (strlen($data_hora) < 16)
+    {
+        $erro = "A data e hora devem estar no formato AAAA-MM-DD HH:MM.";
+    }
+    elseif (!is_numeric($preco_normal) || !is_numeric($preco_estudante) || $preco_normal <= 0 || $preco_estudante < 0)
+    {
+        $erro = "Preços inválidos.";
+    }
+    elseif ($preco_estudante > $preco_normal)
+    {
+        $erro = "O preço de estudante não pode ser superior ao preço normal.";
+    }
+    else
+    {
+        if ($id_concerto != "")
+        {
+            $sql = "update concerto set nome = $1, estilo_musical = $2, data_hora = $3, id_sala = $4,
+                           preco_normal = $5, preco_estudante = $6
+                    where id_concerto = $7 and id_admin = $8";
+            pg_query_params($conn, $sql, [$nome, $estilo, $data_hora, $id_sala, $preco_normal, $preco_estudante,
+                $id_concerto, $id_admin]) or die("Erro ao atualizar o concerto");
+        }
+        else
+        {
+            $sql = "insert into concerto (nome, estilo_musical, data_hora, id_sala, preco_normal, preco_estudante, estado, id_admin)
+                    values ($1, $2, $3, $4, $5, $6, 'disponivel', $7)";
+            pg_query_params($conn, $sql, [$nome, $estilo, $data_hora, $id_sala, $preco_normal, $preco_estudante,
+                $id_admin]) or die("Erro ao adicionar o concerto");
+        }
+        die('Concerto guardado com sucesso. <a href="admin.php">Voltar ao painel</a>');
     }
 }
 
-// Processar submissão do formulário (Criar ou Atualizar)
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nome = trim($_POST['nome'] ?? '');
-    $estilo = trim($_POST['estilo_musical'] ?? '');
-    $data_hora = $_POST['data_hora'] ?? '';
-    $id_sala = (int)($_POST['id_sala'] ?? 0);
-    $preco_normal = (float)($_POST['preco_normal'] ?? 0);
-    $preco_estudante = (float)($_POST['preco_estudante'] ?? 0);
-
-    if (empty($nome) || empty($estilo) || empty($data_hora) || $id_sala <= 0 || $preco_normal <= 0) {
-        $erro = 'Por favor, preencha todos os campos obrigatórios com valores válidos.';
-    } elseif ($preco_estudante > $preco_normal) {
-        $erro = 'O preço de estudante não pode ser superior ao preço normal.';
-    } else {
-        if ($modo_edicao) {
-            // Atualizar concerto existente
-            $query_update = "
-                UPDATE concerto
-                SET nome = $1, estilo_musical = $2, data_hora = $3, id_sala = $4, preco_normal = $5, preco_estudante = $6
-                WHERE id_concerto = $7 AND id_admin = $8
-            ";
-            $res_save = pg_query_params($conn, $query_update, [$nome, $estilo, $data_hora, $id_sala, $preco_normal, $preco_estudante, $id_concerto, $id_admin]);
-        } else {
-            // Inserir novo concerto associado a este administrador
-            $query_insert = "
-                INSERT INTO concerto (nome, estilo_musical, data_hora, id_sala, preco_normal, preco_estudante, id_admin, estado)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, 'disponivel')
-            ";
-            $res_save = pg_query_params($conn, $query_insert, array($nome, $estilo, $data_hora, $id_sala, $preco_normal, $preco_estudante, $id_admin));
-        }
-
-        if ($res_save && pg_affected_rows($res_save) === 1) {
-            header('Location: admin.php?sucesso=1');
-            exit;
-        } else {
-            $erro = 'Erro ao guardar concerto na base de dados.';
-        }
-    }
-}
+include 'header.php';
 ?>
-<?php require_once 'header.php'; ?>
 
 <main>
-    <section class="section-head">
-        <h2><?= $modo_edicao ? 'Editar Concerto' : 'Adicionar novo Concerto' ?></h2>
-    </section>
+    <?php
+    if ($id_concerto != "")
+    {
+        print '<h2>Editar Concerto</h2>';
+    }
+    else
+    {
+        print '<h2>Adicionar Concerto</h2>';
+    }
 
-    <?php if ($erro): ?>
-        <div class="alert alert-error" role="alert"><?= htmlspecialchars($erro) ?></div>
-    <?php endif; ?>
+    if ($erro != "")
+    {
+        print '<div class="alert alert-error">' . htmlspecialchars($erro) . '</div>';
+    }
+    ?>
 
-    <form class="card" method="POST" action="admin_concerto.php<?= $modo_edicao ? '?id=' . $id_concerto : '' ?>">
+    <form class="card" method="post" action="admin_concerto.php<?php if ($id_concerto != "") { print '?id=' . $id_concerto; } ?>">
         <div class="form-group">
-            <label for="nome">Nome do Concerto / Artista *</label>
-            <input type="text" id="nome" name="nome" required value="<?= htmlspecialchars($nome) ?>" placeholder="Ex: Festival de Inverno">
+            <label for="nome">Nome do Concerto / Artista</label>
+            <input type="text" id="nome" name="nome" value="<?php print htmlspecialchars($nome); ?>">
         </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="estilo_musical">Estilo Musical *</label>
-                <input type="text" id="estilo_musical" name="estilo_musical" required value="<?= htmlspecialchars($estilo) ?>" placeholder="Ex: Rock, Jazz, Fado...">
-            </div>
-            <div class="form-group">
-                <label for="id_sala">Sala do Concerto *</label>
-                <select id="id_sala" name="id_sala" required>
-                    <option value="">Selecione uma sala inserida na BD</option>
-                    <?php foreach ($salas as $s): ?>
-                        <option value="<?= (int)$s['id_sala'] ?>" <?= ($id_sala == $s['id_sala']) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($s['nome']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-        </div>
-
         <div class="form-group">
-            <label for="data_hora">Data e Hora de Início *</label>
-            <input type="datetime-local" id="data_hora" name="data_hora" required value="<?= htmlspecialchars($data_hora) ?>">
+            <label for="estilo_musical">Estilo Musical</label>
+            <input type="text" id="estilo_musical" name="estilo_musical" value="<?php print htmlspecialchars($estilo); ?>">
         </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="preco_normal">Preço Bilhete Normal (€) *</label>
-                <input type="number" id="preco_normal" name="preco_normal" class="mono" step="0.01" min="0" required value="<?= htmlspecialchars((string)$preco_normal) ?>" placeholder="15.00">
-            </div>
-            <div class="form-group">
-                <label for="preco_estudante">Preço Bilhete Estudante (€) *</label>
-                <input type="number" id="preco_estudante" name="preco_estudante" class="mono" step="0.01" min="0" required value="<?= htmlspecialchars((string)$preco_estudante) ?>" placeholder="10.00">
-            </div>
+        <div class="form-group">
+            <label for="id_sala">Sala</label>
+            <select id="id_sala" name="id_sala">
+                <?php
+                foreach ($salas as $s)
+                {
+                    print '<option value="' . $s['id_sala'] . '"';
+                    if ($id_sala == $s['id_sala'])
+                    {
+                        print ' selected';
+                    }
+                    print '>' . htmlspecialchars($s['nome']) . '</option>';
+                }
+                ?>
+            </select>
         </div>
-
-        <div class="form-actions">
-            <a class="btn btn-secondary" href="admin.php">Cancelar</a>
-            <button type="submit" class="btn"><?= $modo_edicao ? 'Atualizar Concerto' : 'Gravar Concerto' ?></button>
+        <div class="form-group">
+            <label for="data_hora">Data e Hora (AAAA-MM-DD HH:MM)</label>
+            <input type="text" id="data_hora" name="data_hora" value="<?php print htmlspecialchars($data_hora); ?>">
         </div>
+        <div class="form-group">
+            <label for="preco_normal">Preço Bilhete Normal (€)</label>
+            <input type="text" id="preco_normal" name="preco_normal" value="<?php print htmlspecialchars($preco_normal); ?>">
+        </div>
+        <div class="form-group">
+            <label for="preco_estudante">Preço Bilhete Estudante (€)</label>
+            <input type="text" id="preco_estudante" name="preco_estudante" value="<?php print htmlspecialchars($preco_estudante); ?>">
+        </div>
+        <button type="submit" class="btn">Guardar</button>
+        <a class="btn btn-secondary" href="admin.php">Cancelar</a>
     </form>
 </main>
 
-<?php require_once 'footer.php'; ?>
+<?php include 'footer.php'; pg_close($conn); ?>
