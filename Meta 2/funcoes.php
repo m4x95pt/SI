@@ -15,4 +15,24 @@ function lugares_ocupados($conn, $id_concerto)
     }
     return $linha['total'];
 }
+
+// Mostra uma página de mensagem (com header e footer) e termina o script.
+// $tipo: 'sucesso', 'erro' ou 'info'. $links: lista de [endereço, texto, classe do botão].
+function pagina_mensagem($tipo, $titulo, $texto, $links)
+{
+    include 'header.php';
+    $icones = ['sucesso' => '✓', 'erro' => '!', 'info' => 'i'];
+    print '<main><div class="msg-card">';
+    print '<div class="msg-icon ' . $tipo . '">' . $icones[$tipo] . '</div>';
+    print '<h2>' . htmlspecialchars($titulo) . '</h2>';
+    print '<p>' . htmlspecialchars($texto) . '</p>';
+    print '<div class="msg-actions">';
+    foreach ($links as $l)
+    {
+        print '<a class="btn ' . $l[2] . '" href="' . $l[0] . '">' . $l[1] . '</a>';
+    }
+    print '</div></div></main>';
+    include 'footer.php';
+    die();
+}
 ?>
