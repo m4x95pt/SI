@@ -1,0 +1,24 @@
+João Campos:
+• Configuração e Conectividade: Estruturação da base de dados
+PostgreSQL e criação dos ficheiros base de ligação em PHP.
+
+• Autenticação e Sessões: Implementação do sistema de Login, Logout e
+Registo de Clientes, garantindo a persistência do nome do utilizador em
+sessão em todas as páginas.
+
+• Módulo de Reservas (Cliente): Desenvolvimento da lógica de reserva de
+bilhetes (normais e de estudante), cálculo do valor total, verificação em
+tempo real dos lugares disponíveis na sala e funcionalidade de cancelamento
+de reservas futuras com libertação de lotação.
+
+Pedro Cardoso:
+• Pesquisa e Listagem: Desenvolvimento da página principal com a listagem
+de concertos e implementação dos dois critérios de pesquisa (por nome do
+concerto e por estilo musical).
+
+• Gestão do Administrador: Implementação das operações de gestão de
+concertos (adicionar, editar e remover concertos) e listagem de reservas
+associadas aos concertos do respetivo administrador.
+
+• Relatório: Registo da distribuição de tarefas, compilação dos tempos de
+esforço e revisão global do documento.
