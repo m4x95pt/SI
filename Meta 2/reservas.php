@@ -33,11 +33,6 @@ if (isset($_POST['cancelar_id']))
 if (isset($_POST['avaliar_id']) && isset($_POST['nota']))
 {
     $nota = $_POST['nota'];
-    $comentario = "";
-    if (isset($_POST['comentario']))
-    {
-        $comentario = trim($_POST['comentario']);
-    }
 
     $sql = "select r.id_reserva
             from reserva r
@@ -55,15 +50,11 @@ if (isset($_POST['avaliar_id']) && isset($_POST['nota']))
     {
         $mensagem = "A nota deve ser um valor de 1 a 5.";
     }
-    elseif (strlen($comentario) > 300)
-    {
-        $mensagem = "O comentário pode ter no máximo 300 caracteres.";
-    }
     else
     {
-        $res = pg_query_params($conn, "insert into avaliacao (nota, comentario, data_avaliacao, id_reserva)
-                                       values ($1, $2, now(), $3) returning id_avaliacao",
-            [$nota, $comentario, $_POST['avaliar_id']]) or die("Erro ao guardar a avaliação");
+        $res = pg_query_params($conn, "insert into avaliacao (nota, data_avaliacao, id_reserva)
+                                       values ($1, now(), $2) returning id_avaliacao",
+            [$nota, $_POST['avaliar_id']]) or die("Erro ao guardar a avaliação");
         $avaliacao = pg_fetch_assoc($res);
         pg_query_params($conn, "update reserva set id_avaliacao = $1 where id_reserva = $2",
             [$avaliacao['id_avaliacao'], $_POST['avaliar_id']]) or die("Erro ao guardar a avaliação");
@@ -141,7 +132,6 @@ include 'header.php';
                     print '<option value="5">5 - Excelente</option><option value="4">4 - Muito bom</option>';
                     print '<option value="3">3 - Bom</option><option value="2">2 - Razoável</option><option value="1">1 - Fraco</option>';
                     print '</select>';
-                    print '<input type="text" name="comentario" maxlength="300" placeholder="Comentário (opcional)">';
                     print '<button type="submit" class="btn btn-sm">Avaliar</button>';
                     print '</form>';
                 }
