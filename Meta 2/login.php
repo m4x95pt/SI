@@ -1,9 +1,9 @@
 <?php
 session_start();
 include 'ligacao.php';
+require_once 'funcoes.php';
 
 $erro = "";
-$sucesso = false;
 
 if (isset($_POST['email']) && isset($_POST['password']))
 {
@@ -19,7 +19,8 @@ if (isset($_POST['email']) && isset($_POST['password']))
         $_SESSION['user_id'] = $cliente['id_cliente'];
         $_SESSION['user_nome'] = $cliente['nome'];
         $_SESSION['user_tipo'] = 'cliente';
-        $sucesso = true;
+        pagina_mensagem('sucesso', 'Login efetuado', 'Bem-vindo, ' . $cliente['nome'] . '!',
+            [['index.php', 'Ver concertos', ''], ['reservas.php', 'As minhas reservas', 'btn-secondary']]);
     }
     else
     {
@@ -27,45 +28,44 @@ if (isset($_POST['email']) && isset($_POST['password']))
     }
 }
 
+if (isset($_SESSION['user_id']))
+{
+    pagina_mensagem('info', 'Já tem sessão iniciada', 'Olá, ' . $_SESSION['user_nome'] . '!',
+        [['index.php', 'Ver concertos', '']]);
+}
+
 include 'header.php';
 ?>
 
 <main>
-    <h2>Login de Cliente</h2>
+    <div class="card auth-card">
+        <h2>Entrar</h2>
 
-    <?php
-    if ($erro != "")
-    {
-        print '<div class="alert alert-error">' . htmlspecialchars($erro) . '</div>';
-    }
+        <?php
+        if ($erro != "")
+        {
+            print '<div class="alert alert-error">' . htmlspecialchars($erro) . '</div>';
+        }
+        ?>
 
-    if ($sucesso)
-    {
-        print '<div class="alert alert-success">Login efetuado com sucesso! <a href="index.php">Ver concertos</a></div>';
-    }
-    elseif (isset($_SESSION['user_id']))
-    {
-        print '<p>Já tem sessão iniciada.</p>';
-    }
-    else
-    {
-    ?>
-    <form class="card" method="post" action="login.php">
-        <div class="form-group">
-            <label for="email">Email:</label>
-            <input type="email" id="email" name="email">
+        <form method="post" action="login.php">
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email">
+            </div>
+            <div class="form-group">
+                <label for="password">Palavra-passe</label>
+                <input type="password" id="password" name="password">
+            </div>
+            <button type="submit" class="btn btn-block">Entrar</button>
+        </form>
+
+        <div class="auth-sep">Ainda não tem conta?</div>
+        <div class="auth-links">
+            <a class="btn btn-secondary btn-block" href="registo.php">Criar conta de cliente</a>
+            <a class="btn btn-outline btn-block" href="admin_login.php">Sou administrador</a>
         </div>
-        <div class="form-group">
-            <label for="password">Palavra-passe:</label>
-            <input type="password" id="password" name="password">
-        </div>
-        <button type="submit" class="btn">Entrar</button>
-    </form>
-    <p>Ainda não tem conta? <a href="registo.php">Registe-se aqui</a></p>
-    <p>Administrador? <a href="admin_login.php">Entre aqui</a></p>
-    <?php
-    }
-    ?>
+    </div>
 </main>
 
 <?php include 'footer.php'; pg_close($conn); ?>

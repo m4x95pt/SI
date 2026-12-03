@@ -1,6 +1,7 @@
 <?php
 session_start();
 include 'ligacao.php';
+require_once 'funcoes.php';
 
 $erro = "";
 $sucesso = "";
@@ -37,43 +38,47 @@ if (isset($_POST['nome']) && isset($_POST['email']) && isset($_POST['password'])
     }
 }
 
+if ($sucesso != "")
+{
+    pagina_mensagem('sucesso', 'Conta criada', 'A sua conta foi criada com sucesso. Já pode iniciar sessão.',
+        [['login.php', 'Ir para o login', ''], ['index.php', 'Ver concertos', 'btn-secondary']]);
+}
+
 include 'header.php';
 ?>
 
 <main>
-    <h2>Registar Cliente</h2>
+    <div class="card auth-card">
+        <h2>Criar conta de cliente</h2>
 
-    <?php
-    if ($erro != "")
-    {
-        print '<div class="alert alert-error">' . htmlspecialchars($erro) . '</div>';
-    }
+        <?php
+        if ($erro != "")
+        {
+            print '<div class="alert alert-error">' . htmlspecialchars($erro) . '</div>';
+        }
+        ?>
 
-    if ($sucesso != "")
-    {
-        print '<div class="alert alert-success">' . htmlspecialchars($sucesso) . ' <a href="login.php">Ir para o Login</a></div>';
-    }
-    else
-    {
-    ?>
-    <form class="card" method="post" action="registo.php">
-        <div class="form-group">
-            <label for="nome">Nome:</label>
-            <input type="text" id="nome" name="nome" value="<?php print htmlspecialchars($nome); ?>">
+        <form method="post" action="registo.php">
+            <div class="form-group">
+                <label for="nome">Nome</label>
+                <input type="text" id="nome" name="nome" value="<?php print htmlspecialchars($nome); ?>">
+            </div>
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" value="<?php print htmlspecialchars($email); ?>">
+            </div>
+            <div class="form-group">
+                <label for="password">Palavra-passe (mínimo 6 caracteres)</label>
+                <input type="password" id="password" name="password">
+            </div>
+            <button type="submit" class="btn btn-block">Registar</button>
+        </form>
+
+        <div class="auth-sep">Já tem conta?</div>
+        <div class="auth-links">
+            <a class="btn btn-secondary btn-block" href="login.php">Entrar</a>
         </div>
-        <div class="form-group">
-            <label for="email">Email:</label>
-            <input type="email" id="email" name="email" value="<?php print htmlspecialchars($email); ?>">
-        </div>
-        <div class="form-group">
-            <label for="password">Palavra-passe:</label>
-            <input type="password" id="password" name="password">
-        </div>
-        <button type="submit" class="btn">Registar</button>
-    </form>
-    <?php
-    }
-    ?>
+    </div>
 </main>
 
 <?php include 'footer.php'; pg_close($conn); ?>

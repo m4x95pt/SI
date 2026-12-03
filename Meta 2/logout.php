@@ -1,17 +1,9 @@
 <?php
 session_start();
+require_once 'funcoes.php';
 session_destroy();
+$_SESSION = [];
+
+pagina_mensagem('sucesso', 'Sessão terminada', 'Até breve! Terminou a sessão com sucesso.',
+    [['index.php', 'Página inicial', ''], ['login.php', 'Entrar novamente', 'btn-secondary']]);
 ?>
-<!DOCTYPE html>
-<html lang="pt">
-<head>
-    <meta charset="UTF-8">
-    <title>TicketGo - Logout</title>
-    <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-<div class="container">
-    <p>Sessão terminada. <a href="index.php">Voltar à página inicial</a></p>
-</div>
-</body>
-</html>
