@@ -93,14 +93,46 @@ include 'header.php';
     {
     ?>
     <form class="card" method="post" action="reservar.php?id=<?php print $id_concerto; ?>">
-        <div class="form-group">
-            <label for="normais">Bilhetes Normais</label>
-            <input type="number" id="normais" name="normais" min="0" value="0">
+        <div class="form-row">
+            <div class="form-group">
+                <label for="normais">Bilhetes Normais (<?php print number_format($concerto['preco_normal'], 2); ?> € cada)</label>
+                <input type="number" id="normais" name="normais" min="0" max="<?php print $livres; ?>" value="0" oninput="atualizarTotal()">
+                <small class="muted" id="sub_normais">0.00 €</small>
+            </div>
+            <div class="form-group">
+                <label for="estudante">Bilhetes Estudante (<?php print number_format($concerto['preco_estudante'], 2); ?> € cada)</label>
+                <input type="number" id="estudante" name="estudante" min="0" max="<?php print $livres; ?>" value="0" oninput="atualizarTotal()">
+                <small class="muted" id="sub_estudante">0.00 €</small>
+            </div>
         </div>
-        <div class="form-group">
-            <label for="estudante">Bilhetes Estudante</label>
-            <input type="number" id="estudante" name="estudante" min="0" value="0">
+
+        <div class="total-box">
+            <div>
+                <div class="label">Total a pagar</div>
+                <small>(normais × preço) + (estudante × preço)</small>
+            </div>
+            <div class="value" id="total">0.00 €</div>
         </div>
+
+        <script>
+        var precoNormal = <?php print $concerto['preco_normal']; ?>;
+        var precoEstudante = <?php print $concerto['preco_estudante']; ?>;
+
+        function atualizarTotal()
+        {
+            var normais = parseInt(document.getElementById("normais").value);
+            var estudante = parseInt(document.getElementById("estudante").value);
+            if (isNaN(normais) || normais < 0) { normais = 0; }
+            if (isNaN(estudante) || estudante < 0) { estudante = 0; }
+
+            var subNormais = normais * precoNormal;
+            var subEstudante = estudante * precoEstudante;
+            document.getElementById("sub_normais").innerHTML = normais + " × " + precoNormal.toFixed(2) + " = " + subNormais.toFixed(2) + " €";
+            document.getElementById("sub_estudante").innerHTML = estudante + " × " + precoEstudante.toFixed(2) + " = " + subEstudante.toFixed(2) + " €";
+            document.getElementById("total").innerHTML = (subNormais + subEstudante).toFixed(2) + " €";
+        }
+        </script>
+
         <button type="submit" class="btn btn-success">Confirmar Reserva</button>
         <a class="btn btn-secondary" href="index.php">Cancelar</a>
     </form>
