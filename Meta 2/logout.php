@@ -1,4 +1,5 @@
 <?php
+// Logout: destrói a sessão.
 session_start();
 require_once 'funcoes.php';
 session_destroy();

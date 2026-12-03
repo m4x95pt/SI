@@ -1,4 +1,5 @@
 <?php
+// Página principal: lista os concertos futuros e disponíveis, com pesquisa por nome e por estilo musical.
 session_start();
 include 'ligacao.php';
 require_once 'funcoes.php';

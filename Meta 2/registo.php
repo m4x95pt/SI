@@ -1,4 +1,5 @@
 <?php
+// Registo de um novo cliente (nome, email e password).
 session_start();
 include 'ligacao.php';
 require_once 'funcoes.php';

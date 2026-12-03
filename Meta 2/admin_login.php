@@ -1,4 +1,5 @@
 <?php
+// Login de administradores. Guarda o id, o nome e o tipo do utilizador na sessão.
 session_start();
 include 'ligacao.php';
 require_once 'funcoes.php';
