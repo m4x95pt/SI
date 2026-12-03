@@ -1,73 +1,72 @@
 <?php
-require_once 'bootstrap.php';
+// Login de clientes. Guarda o id, o nome e o tipo do utilizador na sessão.
+session_start();
+include 'ligacao.php';
+require_once 'funcoes.php';
 
-// Se já estiver logado, redireciona
-if (isset($_SESSION['user_id'])) {
-    header('Location: index.php');
-    exit;
-}
+$erro = "";
 
-$erro = '';
+if (isset($_POST['email']) && isset($_POST['password']))
+{
+    $email = trim($_POST['email']);
+    $password = $_POST['password'];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
+    $res = pg_query_params($conn, "select id_cliente, nome from cliente where email = $1 and password = $2",
+        [$email, $password]) or die("Erro na consulta");
 
-    if (empty($email) || empty($password)) {
-        $erro = 'Preenche todos os campos.';
-    } else {
-        $res_cli = pg_query_params($conn, "SELECT id_cliente, nome, password FROM cliente WHERE email = $1", array($email));
-
-        if ($res_cli && pg_num_rows($res_cli) === 1) {
-            $cli = pg_fetch_assoc($res_cli);
-            if (password_verify($password, $cli['password']) || $password === $cli['password']) {
-                $_SESSION['user_id'] = $cli['id_cliente'];
-                $_SESSION['user_nome'] = $cli['nome'];
-                $_SESSION['user_tipo'] = 'cliente';
-
-                header('Location: index.php');
-                exit;
-            }
-        }
-
-        // Se falhou ambas as verificações
-        $erro = 'Email ou palavra-passe incorretos.';
+    if (pg_affected_rows($res) == 1)
+    {
+        $cliente = pg_fetch_assoc($res);
+        $_SESSION['user_id'] = $cliente['id_cliente'];
+        $_SESSION['user_nome'] = $cliente['nome'];
+        $_SESSION['user_tipo'] = 'cliente';
+        pagina_mensagem('sucesso', 'Login efetuado', 'Bem-vindo, ' . $cliente['nome'] . '!',
+            [['index.php', 'Ver concertos', ''], ['reservas.php', 'As minhas reservas', 'btn-secondary']]);
+    }
+    else
+    {
+        $erro = "Email ou palavra-passe incorretos.";
     }
 }
+
+if (isset($_SESSION['user_id']))
+{
+    pagina_mensagem('info', 'Já tem sessão iniciada', 'Olá, ' . $_SESSION['user_nome'] . '!',
+        [['index.php', 'Ver concertos', '']]);
+}
+
+include 'header.php';
 ?>
-<?php require_once 'header.php'; ?>
 
-<div style="max-width: 440px; margin: 3rem auto; background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-    <h2 style="text-align: center; margin-bottom: 1.5rem;">Iniciar Sessão</h2>
+<main>
+    <div class="card auth-card">
+        <h2>Entrar</h2>
 
-    <?php if ($erro): ?>
-        <div style="background: #fee2e2; color: #b91c1c; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem;">
-            <?= htmlspecialchars($erro) ?>
+        <?php
+        if ($erro != "")
+        {
+            print '<div class="alert alert-error">' . htmlspecialchars($erro) . '</div>';
+        }
+        ?>
+
+        <form method="post" action="login.php">
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email">
+            </div>
+            <div class="form-group">
+                <label for="password">Palavra-passe</label>
+                <input type="password" id="password" name="password">
+            </div>
+            <button type="submit" class="btn btn-block">Entrar</button>
+        </form>
+
+        <div class="auth-sep">Ainda não tem conta?</div>
+        <div class="auth-links">
+            <a class="btn btn-secondary btn-block" href="registo.php">Criar conta de cliente</a>
+            <a class="btn btn-outline btn-block" href="admin_login.php">Sou administrador</a>
         </div>
-    <?php endif; ?>
+    </div>
+</main>
 
-    <form method="POST" action="login.php">
-        <div style="margin-bottom: 1rem;">
-            <label style="display: block; margin-bottom: 0.4rem; font-weight: 600;">Email:</label>
-            <input type="email" name="email" required style="width: 100%; padding: 0.6rem; border: 1px solid #ccc; border-radius: 4px;" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
-        </div>
-
-        <div style="margin-bottom: 1.5rem;">
-            <label style="display: block; margin-bottom: 0.4rem; font-weight: 600;">Palavra-passe:</label>
-            <input type="password" name="password" required style="width: 100%; padding: 0.6rem; border: 1px solid #ccc; border-radius: 4px;">
-        </div>
-
-        <button type="submit" class="btn" style="width: 100%; background: #2563eb; color: white; padding: 0.75rem; border: none; border-radius: 4px; cursor: pointer; font-size: 1rem;">
-            Entrar
-        </button>
-    </form>
-
-    <p style="text-align: center; margin-top: 1.2rem; font-size: 0.9rem;">
-        Ainda não tens conta? <a href="registo.php" style="color: #16a34a; text-decoration: none; font-weight: 600;">Regista-te aqui</a>
-    </p>
-    <p style="text-align: center; margin-top: 0.8rem; font-size: 0.9rem;">
-        Administrador? <a href="admin_login.php" style="color: #2563eb; text-decoration: none; font-weight: 600;">Acede aqui</a>
-    </p>
-</div>
-
-<?php require_once 'footer.php'; ?>
+<?php include 'footer.php'; pg_close($conn); ?>
