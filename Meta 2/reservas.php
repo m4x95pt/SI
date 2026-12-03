@@ -1,13 +1,10 @@
 <?php
+// Reservas do cliente: cancelar reservas de concertos futuros e avaliar concertos já realizados.
 session_start();
 include 'ligacao.php';
 require_once 'funcoes.php';
 
-if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'cliente')
-{
-    pagina_mensagem('info', 'Inicie sessão', 'Tem de iniciar sessão como cliente para ver esta página.',
-        [['login.php', 'Login', ''], ['registo.php', 'Criar conta', 'btn-secondary']]);
-}
+exigir_cliente();
 
 $id_cliente = $_SESSION['user_id'];
 $mensagem = "";
@@ -137,14 +134,8 @@ include 'header.php';
                 }
                 elseif ($r['estado'] == 'ativa' && $r['estado_concerto'] != 'cancelado')
                 {
-                    $res_av = pg_query_params($conn, "select nota from avaliacao where id_avaliacao = $1", [$r['id_avaliacao']]) or die("Erro na consulta");
-                    $av = pg_fetch_assoc($res_av);
-                    print '<span class="stars">';
-                    for ($i = 0; $i < $av['nota']; $i++)
-                    {
-                        print '★';
-                    }
-                    print '</span> Avaliado (' . $av['nota'] . '/5)';
+                    $nota = nota_avaliacao($conn, $r['id_avaliacao']);
+                    print estrelas($nota) . ' Avaliado (' . $nota . '/5)';
                 }
                 elseif ($r['futuro'] == 'f')
                 {

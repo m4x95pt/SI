@@ -1,14 +1,11 @@
 <?php
+// Painel do administrador: lista os seus concertos, cancela, remove e mostra as reservas de cada concerto.
 session_start();
 include 'ligacao.php';
 require_once 'funcoes.php';
 
 // Só administradores com sessão iniciada
-if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'admin')
-{
-    pagina_mensagem('info', 'Acesso reservado', 'Esta área é só para administradores. Inicie sessão para continuar.',
-        [['admin_login.php', 'Login de administrador', ''], ['index.php', 'Página inicial', 'btn-secondary']]);
-}
+exigir_admin();
 
 $id_admin = $_SESSION['user_id'];
 $mensagem = "";
@@ -54,11 +51,6 @@ if (isset($_POST['cancelar_id']))
     {
         $mensagem = "Concerto não encontrado.";
     }
-}
-
-if (isset($_GET['sucesso']))
-{
-    $mensagem = "Concerto guardado com sucesso.";
 }
 
 $sql = "select c.id_concerto, c.nome, c.estilo_musical, c.data_hora, c.preco_normal, c.preco_estudante,
@@ -219,14 +211,8 @@ include 'header.php';
                 }
                 else
                 {
-                    $res_av = pg_query_params($conn, "select nota from avaliacao where id_avaliacao = $1", [$r['id_avaliacao']]) or die("Erro na consulta");
-                    $av = pg_fetch_assoc($res_av);
-                    print '<td><span class="stars">';
-                    for ($i = 0; $i < $av['nota']; $i++)
-                    {
-                        print '★';
-                    }
-                    print '</span> ' . $av['nota'] . '/5</td>';
+                    $nota = nota_avaliacao($conn, $r['id_avaliacao']);
+                    print '<td>' . estrelas($nota) . ' ' . $nota . '/5</td>';
                 }
                 print '</tr>';
             }

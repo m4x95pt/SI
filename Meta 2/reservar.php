@@ -1,14 +1,11 @@
 <?php
+// O cliente escolhe o número de bilhetes normais e de estudante e faz a reserva (se houver lugares).
 session_start();
 include 'ligacao.php';
 require_once 'funcoes.php';
 
 // Só clientes com sessão iniciada podem reservar
-if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'cliente')
-{
-    pagina_mensagem('info', 'Inicie sessão', 'Tem de iniciar sessão como cliente para ver esta página.',
-        [['login.php', 'Login', ''], ['registo.php', 'Criar conta', 'btn-secondary']]);
-}
+exigir_cliente();
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id']))
 {
