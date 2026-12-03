@@ -78,7 +78,7 @@ if (isset($_GET['ver_reservas']))
     if (pg_affected_rows($res_c) == 1)
     {
         $reservas_concerto = pg_fetch_assoc($res_c);
-        $sql = "select r.num_bilhetes_normais, r.num_bilhetes_estudante, r.valor_total, r.data_hora_reserva, r.estado,
+        $sql = "select r.id_avaliacao, r.num_bilhetes_normais, r.num_bilhetes_estudante, r.valor_total, r.data_hora_reserva, r.estado,
                        cl.nome as cliente, cl.email
                 from reserva r
                 join cliente cl on cl.id_cliente = r.id_cliente
@@ -199,6 +199,7 @@ include 'header.php';
                     <th>Total</th>
                     <th>Data da Reserva</th>
                     <th>Estado</th>
+                    <th>Avaliação</th>
                 </tr>
             </thead>
             <tbody>
@@ -212,6 +213,21 @@ include 'header.php';
                 print '<td>' . number_format($r['valor_total'], 2) . ' €</td>';
                 print '<td>' . $r['data_hora_reserva'] . '</td>';
                 print '<td>' . $r['estado'] . '</td>';
+                if ($r['id_avaliacao'] == null)
+                {
+                    print '<td>-</td>';
+                }
+                else
+                {
+                    $res_av = pg_query_params($conn, "select nota from avaliacao where id_avaliacao = $1", [$r['id_avaliacao']]) or die("Erro na consulta");
+                    $av = pg_fetch_assoc($res_av);
+                    print '<td><span class="stars">';
+                    for ($i = 0; $i < $av['nota']; $i++)
+                    {
+                        print '★';
+                    }
+                    print '</span> ' . $av['nota'] . '/5</td>';
+                }
                 print '</tr>';
             }
             ?>
