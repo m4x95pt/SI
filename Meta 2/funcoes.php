@@ -16,6 +16,45 @@ function lugares_ocupados($conn, $id_concerto)
     return $linha['total'];
 }
 
+// Só deixa continuar se houver um cliente com sessão iniciada
+function exigir_cliente()
+{
+    if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'cliente')
+    {
+        pagina_mensagem('info', 'Inicie sessão', 'Tem de iniciar sessão como cliente para ver esta página.',
+            [['login.php', 'Login', ''], ['registo.php', 'Criar conta', 'btn-secondary']]);
+    }
+}
+
+// Só deixa continuar se houver um administrador com sessão iniciada
+function exigir_admin()
+{
+    if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'admin')
+    {
+        pagina_mensagem('info', 'Acesso reservado', 'Esta área é só para administradores. Inicie sessão para continuar.',
+            [['admin_login.php', 'Login de administrador', ''], ['index.php', 'Página inicial', 'btn-secondary']]);
+    }
+}
+
+// Nota (1 a 5) de uma avaliação
+function nota_avaliacao($conn, $id_avaliacao)
+{
+    $res = pg_query_params($conn, "select nota from avaliacao where id_avaliacao = $1", [$id_avaliacao]) or die("Erro na consulta");
+    $linha = pg_fetch_assoc($res);
+    return $linha['nota'];
+}
+
+// Uma estrela por cada ponto da nota
+function estrelas($nota)
+{
+    $texto = '<span class="stars">';
+    for ($i = 0; $i < $nota; $i++)
+    {
+        $texto = $texto . '★';
+    }
+    return $texto . '</span>';
+}
+
 // Mostra uma página de mensagem (com header e footer) e termina o script.
 // $tipo: 'sucesso', 'erro' ou 'info'. $links: lista de [endereço, texto, classe do botão].
 function pagina_mensagem($tipo, $titulo, $texto, $links)
