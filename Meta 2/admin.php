@@ -6,7 +6,8 @@ require_once 'funcoes.php';
 // Só administradores com sessão iniciada
 if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'admin')
 {
-    die('Acesso reservado a administradores. <a href="admin_login.php">Login</a>');
+    pagina_mensagem('info', 'Acesso reservado', 'Esta área é só para administradores. Inicie sessão para continuar.',
+        [['admin_login.php', 'Login de administrador', ''], ['index.php', 'Página inicial', 'btn-secondary']]);
 }
 
 $id_admin = $_SESSION['user_id'];

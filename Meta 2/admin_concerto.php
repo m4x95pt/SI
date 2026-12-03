@@ -1,10 +1,12 @@
 <?php
 session_start();
 include 'ligacao.php';
+require_once 'funcoes.php';
 
 if (!isset($_SESSION['user_tipo']) || $_SESSION['user_tipo'] != 'admin')
 {
-    die('Acesso reservado a administradores. <a href="admin_login.php">Login</a>');
+    pagina_mensagem('info', 'Acesso reservado', 'Esta área é só para administradores. Inicie sessão para continuar.',
+        [['admin_login.php', 'Login de administrador', ''], ['index.php', 'Página inicial', 'btn-secondary']]);
 }
 
 $id_admin = $_SESSION['user_id'];
@@ -34,7 +36,8 @@ if ($id_concerto != "" && !isset($_POST['nome']))
         [$id_concerto, $id_admin]) or die("Erro na consulta");
     if (pg_affected_rows($res) == 0)
     {
-        die('Concerto não encontrado. <a href="admin.php">Voltar</a>');
+        pagina_mensagem('erro', 'Concerto não encontrado', 'Não encontrámos esse concerto entre os seus.',
+        [['admin.php', 'Voltar ao painel', '']]);
     }
     $c = pg_fetch_assoc($res);
     $nome = $c['nome'];
@@ -87,7 +90,8 @@ if (isset($_POST['nome']))
             pg_query_params($conn, $sql, [$nome, $estilo, $data_hora, $id_sala, $preco_normal, $preco_estudante,
                 $id_admin]) or die("Erro ao adicionar o concerto");
         }
-        die('Concerto guardado com sucesso. <a href="admin.php">Voltar ao painel</a>');
+        pagina_mensagem('sucesso', 'Concerto guardado', 'As alterações foram guardadas com sucesso.',
+        [['admin.php', 'Voltar ao painel', ''], ['admin_concerto.php', 'Adicionar outro', 'btn-secondary']]);
     }
 }
 
