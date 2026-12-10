@@ -140,13 +140,24 @@ include 'header.php';
                     print '<td>' . $vendidos . ' / ' . $c['lotacao_maxima'] . '</td>';
                     if ($av['n'] > 0)
                     {
-                        print '<td>' . number_format($av['media'], 1) . ' (' . $av['n'] . ' notas)</td>';
+                        $palavra = 'notas';
+                        if ($av['n'] == 1)
+                        {
+                            $palavra = 'nota';
+                        }
+                        print '<td>' . number_format($av['media'], 1) . ' (' . $av['n'] . ' ' . $palavra . ')</td>';
                     }
                     else
                     {
                         print '<td>Sem avaliações</td>';
                     }
-                    print '<td>' . $c['estado'] . '</td>';
+                    // Na base de dados o estado é guardado sem acento
+                    $estado = $c['estado'];
+                    if ($estado == 'disponivel')
+                    {
+                        $estado = 'disponível';
+                    }
+                    print '<td>' . $estado . '</td>';
                     print '<td>';
                     print '<a class="btn btn-sm" href="admin.php?ver_reservas=' . $id . '">Reservas</a> ';
                     print '<a class="btn btn-sm" href="admin_concerto.php?id=' . $id . '">Editar</a> ';
