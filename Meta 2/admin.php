@@ -70,10 +70,11 @@ if (isset($_GET['ver_reservas']))
     if (pg_affected_rows($res_c) == 1)
     {
         $reservas_concerto = pg_fetch_assoc($res_c);
-        $sql = "select r.id_avaliacao, r.num_bilhetes_normais, r.num_bilhetes_estudante, r.valor_total, r.data_hora_reserva, r.estado,
+        $sql = "select a.id_avaliacao, a.nota, r.num_bilhetes_normais, r.num_bilhetes_estudante, r.valor_total, r.data_hora_reserva, r.estado,
                        cl.nome as cliente, cl.email
                 from reserva r
                 join cliente cl on cl.id_cliente = r.id_cliente
+                left join avaliacao a on a.id_reserva = r.id_reserva
                 where r.id_concerto = $1
                 order by r.data_hora_reserva desc";
         $res_r = pg_query_params($conn, $sql, [$_GET['ver_reservas']]) or die("Erro na consulta");
@@ -139,13 +140,24 @@ include 'header.php';
                     print '<td>' . $vendidos . ' / ' . $c['lotacao_maxima'] . '</td>';
                     if ($av['n'] > 0)
                     {
-                        print '<td>' . number_format($av['media'], 1) . ' (' . $av['n'] . ' notas)</td>';
+                        $palavra = 'notas';
+                        if ($av['n'] == 1)
+                        {
+                            $palavra = 'nota';
+                        }
+                        print '<td>' . number_format($av['media'], 1) . ' (' . $av['n'] . ' ' . $palavra . ')</td>';
                     }
                     else
                     {
                         print '<td>Sem avaliações</td>';
                     }
-                    print '<td>' . $c['estado'] . '</td>';
+                    // Na base de dados o estado é guardado sem acento
+                    $estado = $c['estado'];
+                    if ($estado == 'disponivel')
+                    {
+                        $estado = 'disponível';
+                    }
+                    print '<td>' . $estado . '</td>';
                     print '<td>';
                     print '<a class="btn btn-sm" href="admin.php?ver_reservas=' . $id . '">Reservas</a> ';
                     print '<a class="btn btn-sm" href="admin_concerto.php?id=' . $id . '">Editar</a> ';
@@ -211,8 +223,7 @@ include 'header.php';
                 }
                 else
                 {
-                    $nota = nota_avaliacao($conn, $r['id_avaliacao']);
-                    print '<td>' . estrelas($nota) . ' ' . $nota . '/5</td>';
+                    print '<td>' . estrelas($r['nota']) . ' ' . $r['nota'] . '/5</td>';
                 }
                 print '</tr>';
             }
@@ -226,4 +237,7 @@ include 'header.php';
     ?>
 </main>
 
-<?php include 'footer.php'; pg_close($conn); ?>
+</div> <!-- Fecha a div .container -->
+</body>
+</html>
+<?php pg_close($conn); ?>

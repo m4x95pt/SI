@@ -32,10 +32,11 @@ $erro = "";
 
 if (isset($_POST['normais']) && isset($_POST['estudante']))
 {
-    $normais = $_POST['normais'];
-    $estudante = $_POST['estudante'];
+    // Só números inteiros (o filtro devolve false se o valor não for um inteiro)
+    $normais = filter_input(INPUT_POST, 'normais', FILTER_VALIDATE_INT);
+    $estudante = filter_input(INPUT_POST, 'estudante', FILTER_VALIDATE_INT);
 
-    if (!is_numeric($normais) || !is_numeric($estudante) || $normais < 0 || $estudante < 0)
+    if ($normais === false || $estudante === false || $normais < 0 || $estudante < 0)
     {
         $erro = "Quantidades inválidas.";
     }
@@ -138,4 +139,7 @@ include 'header.php';
     ?>
 </main>
 
-<?php include 'footer.php'; pg_close($conn); ?>
+</div> <!-- Fecha a div .container -->
+</body>
+</html>
+<?php pg_close($conn); ?>

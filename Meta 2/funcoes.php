@@ -36,14 +36,6 @@ function exigir_admin()
     }
 }
 
-// Nota (1 a 5) de uma avaliação
-function nota_avaliacao($conn, $id_avaliacao)
-{
-    $res = pg_query_params($conn, "select nota from avaliacao where id_avaliacao = $1", [$id_avaliacao]) or die("Erro na consulta");
-    $linha = pg_fetch_assoc($res);
-    return $linha['nota'];
-}
-
 // Uma estrela por cada ponto da nota
 function estrelas($nota)
 {
@@ -55,7 +47,7 @@ function estrelas($nota)
     return $texto . '</span>';
 }
 
-// Mostra uma página de mensagem (com header e footer) e termina o script.
+// Mostra uma página de mensagem (com header) e termina o script.
 // $tipo: 'sucesso', 'erro' ou 'info'. $links: lista de [endereço, texto, classe do botão].
 function pagina_mensagem($tipo, $titulo, $texto, $links)
 {
@@ -71,7 +63,7 @@ function pagina_mensagem($tipo, $titulo, $texto, $links)
         print '<a class="btn ' . $l[2] . '" href="' . $l[0] . '">' . $l[1] . '</a>';
     }
     print '</div></div></main>';
-    include 'footer.php';
+    print '</div></body></html>';
     die();
 }
 ?>
