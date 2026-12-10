@@ -58,7 +58,9 @@ if (isset($_POST['nome']))
     {
         $erro = "Preencha todos os campos.";
     }
-    elseif (strlen($data_hora) < 16)
+    // Formato AAAA-MM-DD HH:MM (os segundos são opcionais) e dia que exista no calendário
+    elseif (!preg_match('/^(\d{4})-(\d{2})-(\d{2}) ([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $data_hora, $partes)
+        || !checkdate($partes[2], $partes[3], $partes[1]))
     {
         $erro = "A data e hora devem estar no formato AAAA-MM-DD HH:MM.";
     }
@@ -77,8 +79,13 @@ if (isset($_POST['nome']))
             $sql = "update concerto set nome = $1, estilo_musical = $2, data_hora = $3, id_sala = $4,
                            preco_normal = $5, preco_estudante = $6
                     where id_concerto = $7 and id_admin = $8";
-            pg_query_params($conn, $sql, [$nome, $estilo, $data_hora, $id_sala, $preco_normal, $preco_estudante,
+            $res = pg_query_params($conn, $sql, [$nome, $estilo, $data_hora, $id_sala, $preco_normal, $preco_estudante,
                 $id_concerto, $id_admin]) or die("Erro ao atualizar o concerto");
+            if (pg_affected_rows($res) == 0)
+            {
+                pagina_mensagem('erro', 'Concerto não encontrado', 'Não encontrámos esse concerto entre os seus.',
+                    [['admin.php', 'Voltar ao painel', '']]);
+            }
         }
         else
         {
@@ -92,8 +99,8 @@ if (isset($_POST['nome']))
 
         // Um concerto disponível com data anterior a agora passa a "realizado" (os clientes podem avaliá-lo)
         $res = pg_query_params($conn, "update concerto set estado = 'realizado'
-                                       where id_concerto = $1 and estado = 'disponivel' and data_hora < now()",
-            [$id_concerto]) or die("Erro ao atualizar o estado");
+                                       where id_concerto = $1 and id_admin = $2 and estado = 'disponivel' and data_hora < now()",
+            [$id_concerto, $id_admin]) or die("Erro ao atualizar o estado");
         $texto = 'As alterações foram guardadas com sucesso.';
         if (pg_affected_rows($res) == 1)
         {

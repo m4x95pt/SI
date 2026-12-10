@@ -22,8 +22,8 @@ $sql = "select c.id_concerto, c.nome, c.estilo_musical, c.data_hora,
         join sala s on s.id_sala = c.id_sala
         where c.data_hora > now()
           and c.estado = 'disponivel'
-          and c.nome like $1
-          and c.estilo_musical like $2
+          and c.nome ilike $1
+          and c.estilo_musical ilike $2
         order by c.data_hora";
 $res = pg_query_params($conn, $sql, ['%' . $nome . '%', '%' . $estilo . '%']) or die("Erro na consulta");
 
