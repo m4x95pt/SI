@@ -35,7 +35,7 @@ if (isset($_POST['avaliar_id']) && isset($_POST['nota']))
             from reserva r
             join concerto c on c.id_concerto = r.id_concerto
             where r.id_reserva = $1 and r.id_cliente = $2 and r.estado = 'ativa'
-              and r.id_avaliacao is null
+              and r.id_reserva not in (select id_reserva from avaliacao)
               and c.data_hora < now() and c.estado <> 'cancelado'";
     $res = pg_query_params($conn, $sql, [$_POST['avaliar_id'], $id_cliente]) or die("Erro na consulta");
 
@@ -49,21 +49,18 @@ if (isset($_POST['avaliar_id']) && isset($_POST['nota']))
     }
     else
     {
-        $res = pg_query_params($conn, "insert into avaliacao (nota, data_avaliacao, id_reserva)
-                                       values ($1, now(), $2) returning id_avaliacao",
+        pg_query_params($conn, "insert into avaliacao (nota, data_avaliacao, id_reserva) values ($1, now(), $2)",
             [$nota, $_POST['avaliar_id']]) or die("Erro ao guardar a avaliação");
-        $avaliacao = pg_fetch_assoc($res);
-        pg_query_params($conn, "update reserva set id_avaliacao = $1 where id_reserva = $2",
-            [$avaliacao['id_avaliacao'], $_POST['avaliar_id']]) or die("Erro ao guardar a avaliação");
         $mensagem = "Obrigado! A sua avaliação foi registada.";
     }
 }
 
-$sql = "select r.id_reserva, r.id_avaliacao, r.num_bilhetes_normais, r.num_bilhetes_estudante, r.valor_total, r.estado,
+$sql = "select r.id_reserva, a.id_avaliacao, a.nota, r.num_bilhetes_normais, r.num_bilhetes_estudante, r.valor_total, r.estado,
                c.nome as concerto, c.estado as estado_concerto, c.data_hora, s.nome as sala, c.data_hora > now() as futuro
         from reserva r
         join concerto c on c.id_concerto = r.id_concerto
         join sala s on s.id_sala = c.id_sala
+        left join avaliacao a on a.id_reserva = r.id_reserva
         where r.id_cliente = $1
         order by c.data_hora desc";
 $res = pg_query_params($conn, $sql, [$id_cliente]) or die("Erro na consulta");
@@ -134,8 +131,7 @@ include 'header.php';
                 }
                 elseif ($r['estado'] == 'ativa' && $r['estado_concerto'] != 'cancelado')
                 {
-                    $nota = nota_avaliacao($conn, $r['id_avaliacao']);
-                    print estrelas($nota) . ' Avaliado (' . $nota . '/5)';
+                    print estrelas($r['nota']) . ' Avaliado (' . $r['nota'] . '/5)';
                 }
                 elseif ($r['futuro'] == 'f')
                 {

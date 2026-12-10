@@ -36,14 +36,6 @@ function exigir_admin()
     }
 }
 
-// Nota (1 a 5) de uma avaliação
-function nota_avaliacao($conn, $id_avaliacao)
-{
-    $res = pg_query_params($conn, "select nota from avaliacao where id_avaliacao = $1", [$id_avaliacao]) or die("Erro na consulta");
-    $linha = pg_fetch_assoc($res);
-    return $linha['nota'];
-}
-
 // Uma estrela por cada ponto da nota
 function estrelas($nota)
 {
