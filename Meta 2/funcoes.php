@@ -55,7 +55,7 @@ function estrelas($nota)
     return $texto . '</span>';
 }
 
-// Mostra uma página de mensagem (com header e footer) e termina o script.
+// Mostra uma página de mensagem (com header) e termina o script.
 // $tipo: 'sucesso', 'erro' ou 'info'. $links: lista de [endereço, texto, classe do botão].
 function pagina_mensagem($tipo, $titulo, $texto, $links)
 {
@@ -71,7 +71,7 @@ function pagina_mensagem($tipo, $titulo, $texto, $links)
         print '<a class="btn ' . $l[2] . '" href="' . $l[0] . '">' . $l[1] . '</a>';
     }
     print '</div></div></main>';
-    include 'footer.php';
+    print '</div></body></html>';
     die();
 }
 ?>

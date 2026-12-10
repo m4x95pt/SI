@@ -166,4 +166,7 @@ include 'header.php';
     </form>
 </main>
 
-<?php include 'footer.php'; pg_close($conn); ?>
+</div> <!-- Fecha a div .container -->
+</body>
+</html>
+<?php pg_close($conn); ?>
