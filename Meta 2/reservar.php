@@ -7,12 +7,12 @@ require_once 'funcoes.php';
 // Só clientes com sessão iniciada podem reservar
 exigir_cliente();
 
-if (!isset($_GET['id']) || !is_numeric($_GET['id']))
+$id_concerto = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+if ($id_concerto <= 0 || $id_concerto > 2147483647)
 {
     pagina_mensagem('erro', 'Concerto inválido', 'O concerto que procura não existe.',
         [['index.php', 'Ver concertos', '']]);
 }
-$id_concerto = $_GET['id'];
 
 $sql = "select c.nome, c.data_hora, c.preco_normal, c.preco_estudante, s.nome as sala, s.lotacao_maxima
         from concerto c

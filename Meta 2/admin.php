@@ -63,10 +63,11 @@ $res = pg_query_params($conn, $sql, [$id_admin]) or die("Erro na consulta");
 
 // Reservas de um concerto (botão "Reservas")
 $reservas_concerto = "";
-if (isset($_GET['ver_reservas']))
+$ver_reservas = filter_input(INPUT_GET, 'ver_reservas', FILTER_VALIDATE_INT);
+if ($ver_reservas > 0 && $ver_reservas <= 2147483647)
 {
     $res_c = pg_query_params($conn, "select nome from concerto where id_concerto = $1 and id_admin = $2",
-        [$_GET['ver_reservas'], $id_admin]) or die("Erro na consulta");
+        [$ver_reservas, $id_admin]) or die("Erro na consulta");
     if (pg_affected_rows($res_c) == 1)
     {
         $reservas_concerto = pg_fetch_assoc($res_c);
@@ -77,7 +78,7 @@ if (isset($_GET['ver_reservas']))
                 left join avaliacao a on a.id_reserva = r.id_reserva
                 where r.id_concerto = $1
                 order by r.data_hora_reserva desc";
-        $res_r = pg_query_params($conn, $sql, [$_GET['ver_reservas']]) or die("Erro na consulta");
+        $res_r = pg_query_params($conn, $sql, [$ver_reservas]) or die("Erro na consulta");
     }
 }
 

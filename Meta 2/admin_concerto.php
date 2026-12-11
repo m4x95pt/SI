@@ -10,9 +10,10 @@ $id_admin = $_SESSION['user_id'];
 
 // Com ?id=... editamos um concerto existente; sem id adicionamos um novo
 $id_concerto = "";
-if (isset($_GET['id']) && is_numeric($_GET['id']))
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+if ($id > 0 && $id <= 2147483647)
 {
-    $id_concerto = $_GET['id'];
+    $id_concerto = $id;
 }
 
 $erro = "";
@@ -64,15 +65,28 @@ if (isset($_POST['nome']))
     {
         $erro = "A data e hora devem estar no formato AAAA-MM-DD HH:MM.";
     }
-    elseif (!is_numeric($preco_normal) || !is_numeric($preco_estudante) || $preco_normal <= 0 || $preco_estudante < 0)
+    elseif (!is_numeric($preco_normal) || !is_numeric($preco_estudante) || $preco_normal <= 0 || $preco_estudante < 0
+        || $preco_normal > 9999.99)
     {
-        $erro = "Preços inválidos.";
+        $erro = "Preços inválidos (use ponto nos cêntimos; máximo 9999.99).";
     }
     elseif ($preco_estudante > $preco_normal)
     {
         $erro = "O preço de estudante não pode ser superior ao preço normal.";
     }
-    else
+    // Ao editar, a sala escolhida tem de ter lugares para os bilhetes já reservados
+    elseif ($id_concerto != "")
+    {
+        $res = pg_query_params($conn, "select lotacao_maxima from sala where id_sala = $1", [$id_sala]) or die("Erro na consulta");
+        $sala = pg_fetch_assoc($res);
+        $ocupados = lugares_ocupados($conn, $id_concerto);
+        if ($ocupados > $sala['lotacao_maxima'])
+        {
+            $erro = "Esta sala só tem " . $sala['lotacao_maxima'] . " lugares e este concerto já tem " . $ocupados . " bilhetes reservados.";
+        }
+    }
+
+    if ($erro == "")
     {
         if ($id_concerto != "")
         {
